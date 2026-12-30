@@ -83,15 +83,19 @@ def fetch_shopify(site, query):
     if not url.endswith("products.json"):
         url += "/products.json"
     base = "{0.scheme}://{0.netloc}".format(urllib.parse.urlparse(url))
-    r = requests.get(url, headers=HEADERS, params={"limit": 250}, timeout=20)
-    r.raise_for_status()
     out = []
-    for p in r.json().get("products", []):
-        v = (p.get("variants") or [{}])[0]
-        price = float(v["price"]) if v.get("price") else None
-        was = float(v["compare_at_price"]) if v.get("compare_at_price") else None
-        title = p["title"] + (f" (was ${was:.2f})" if was else "")
-        out.append({"title": title, "link": f"{base}/products/{p['handle']}", "price": price})
+    for page in range(1, 21):  # up to 5000 products
+        r = requests.get(url, headers=HEADERS, params={"limit": 250, "page": page}, timeout=20)
+        r.raise_for_status()
+        products = r.json().get("products", [])
+        for p in products:
+            v = (p.get("variants") or [{}])[0]
+            price = float(v["price"]) if v.get("price") else None
+            was = float(v["compare_at_price"]) if v.get("compare_at_price") else None
+            title = p["title"] + (f" (was ${was:.2f})" if was else "")
+            out.append({"title": title, "link": f"{base}/products/{p['handle']}", "price": price})
+        if len(products) < 250:
+            break
     return out
 
 
@@ -102,7 +106,19 @@ ADAPTERS = {"rss": fetch_rss, "html": fetch_html, "shopify": fetch_shopify}
 ASIN_RE = re.compile(r"/(?:dp|product|gp/product)/([A-Z0-9]{10})")
 
 
+CAMEL_FAILS = [0]
+
+
 def camel_lowest(query, link):
+    if CAMEL_FAILS[0] >= 2:  # CamelCamelCamel is blocking or down; stop wasting time
+        return None, None
+    res = _camel_lowest(query, link)
+    if res == (None, None):
+        CAMEL_FAILS[0] += 1
+    return res
+
+
+def _camel_lowest(query, link):
     """Return (asin, lowest_price) or (None, None). Page layout can change; verify on your PC."""
     asin = None
     m = ASIN_RE.search(link or "")
@@ -111,12 +127,12 @@ def camel_lowest(query, link):
             asin = m.group(1)
         else:
             s = requests.get("https://camelcamelcamel.com/search?sq=" + urllib.parse.quote_plus(query),
-                             headers=HEADERS, timeout=20)
+                             headers=HEADERS, timeout=8)
             m = ASIN_RE.search(s.text)
             asin = m.group(1) if m else None
         if not asin:
             return None, None
-        p = requests.get(f"https://camelcamelcamel.com/product/{asin}", headers=HEADERS, timeout=20)
+        p = requests.get(f"https://camelcamelcamel.com/product/{asin}", headers=HEADERS, timeout=8)
         text = BeautifulSoup(p.text, "html.parser").get_text(" ", strip=True)
         m = re.search(r"Lowest[^$]{0,40}\$\s?([\d,]+\.\d{2})", text)
         return asin, (float(m.group(1).replace(",", "")) if m else None)
@@ -127,7 +143,7 @@ def camel_lowest(query, link):
 def enrich(d):
     """Open a deal post; return (price, amazon_url) found on the page. Best effort."""
     try:
-        r = requests.get(d["link"], headers=HEADERS, timeout=20)
+        r = requests.get(d["link"], headers=HEADERS, timeout=8)
         soup = BeautifulSoup(r.text, "html.parser")
         text = soup.get_text(" ", strip=True)
         i = text.find(d["title"][:30])
@@ -163,6 +179,7 @@ def run(use_history=True, write_csv=True, json_out=None, only_query=None, only_m
     for site in [s for s in cfg["sites"] if s.get("enabled", True)]:
         adapter = ADAPTERS.get(site["type"])
         cache = None
+        print(f"[{site['name']}] checking...", flush=True)
         for item in cfg["items"]:
             try:
                 if is_browse(site):
