@@ -155,8 +155,10 @@ def words_match(query, title):
     return all(w in t for w in query.lower().split())
 
 
-def run(use_history=True, write_csv=True, json_out=None):
+def run(use_history=True, write_csv=True, json_out=None, only_query=None, only_max=None):
     cfg = load()
+    if only_query:
+        cfg["items"] = [{"query": only_query, "min_discount_vs_low": 0.05, **({"max_price": only_max} if only_max else {})}]
     rows = []
     for site in [s for s in cfg["sites"] if s.get("enabled", True)]:
         adapter = ADAPTERS.get(site["type"])
@@ -198,7 +200,7 @@ def run(use_history=True, write_csv=True, json_out=None):
     out = HERE / f"sweep-{stamp}.csv"
     if json_out:
         Path(json_out).parent.mkdir(parents=True, exist_ok=True)
-        Path(json_out).write_text(json.dumps({"updated": datetime.now().isoformat(timespec="minutes"),
+        Path(json_out).write_text(json.dumps({"updated": datetime.now().isoformat(timespec="seconds"), "query": only_query or "",
                                               "rows": rows}, indent=1))
     if rows and write_csv:
         with out.open("w", newline="") as f:
@@ -216,6 +218,7 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run"); r.add_argument("--no-history", action="store_true")
     r.add_argument("--json-out"); r.add_argument("--no-csv", action="store_true")
+    r.add_argument("--query"); r.add_argument("--max-price", type=float)
     s = sub.add_parser("sites"); ss = s.add_subparsers(dest="act", required=True)
     ss.add_parser("list")
     a = ss.add_parser("add"); a.add_argument("name"); a.add_argument("url")
@@ -231,7 +234,7 @@ def main():
     args = ap.parse_args()
 
     if args.cmd == "run":
-        return run(not args.no_history, not args.no_csv, args.json_out)
+        return run(not args.no_history, not args.no_csv, args.json_out, args.query, args.max_price)
     cfg = load()
     if args.cmd == "sites":
         if args.act == "list":

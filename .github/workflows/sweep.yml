@@ -2,10 +2,18 @@ name: Deal sweep
 on:
   schedule:
     - cron: "17 */3 * * *"   # every 3 hours (UTC). Edit to change.
-  workflow_dispatch: {}        # "Run workflow" button
+  workflow_dispatch:
+    inputs:
+      query:
+        description: "One-off search (leave blank for the normal sweep)"
+        required: false
+        default: ""
+      max_price:
+        description: "Max price for the one-off search"
+        required: false
+        default: ""
 permissions:
   contents: write
-concurrency: sweep
 jobs:
   sweep:
     runs-on: ubuntu-latest
@@ -16,10 +24,21 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install -r requirements.txt
-      - run: python dealsweep.py run --no-csv --json-out docs/results.json
+      - name: Sweep
+        env:
+          Q: ${{ inputs.query }}
+          P: ${{ inputs.max_price }}
+        run: |
+          if [ -n "$Q" ]; then
+            ARGS=(--query "$Q")
+            [ -n "$P" ] && ARGS+=(--max-price "$P")
+            python dealsweep.py run --no-csv --json-out docs/search.json "${ARGS[@]}"
+          else
+            python dealsweep.py run --no-csv --json-out docs/results.json
+          fi
       - name: Save results
         run: |
           git config user.name "dealsweep"
           git config user.email "dealsweep@users.noreply.github.com"
-          git add docs/results.json
-          git diff --staged --quiet || (git commit -m "Update deals" && git push)
+          git add docs/*.json
+          git diff --staged --quiet || (git commit -m "Update deals" && git pull --rebase -q && git push)
