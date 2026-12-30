@@ -1,0 +1,62 @@
+{
+  "sites": [
+    {
+      "name": "Slickdeals",
+      "enabled": true,
+      "type": "rss",
+      "url": "https://slickdeals.net/newsearch.php?searcharea=deals&searchin=first&rss=1&q={query}"
+    },
+    {
+      "name": "DansDeals",
+      "enabled": true,
+      "type": "rss",
+      "url": "https://www.dansdeals.com/feed/",
+      "enrich": true
+    },
+    {
+      "name": "PZDeals",
+      "enabled": true,
+      "type": "shopify",
+      "url": "https://www.pzdeals.com/collections/flash-deals"
+    },
+    {
+      "name": "Woot",
+      "enabled": false,
+      "type": "html",
+      "url": "https://www.woot.com/?ref=w_ngh_w_2",
+      "item_selector": "TBD",
+      "title_selector": "TBD",
+      "link_selector": "a"
+    },
+    {
+      "name": "TJBDeals",
+      "enabled": true,
+      "type": "rss",
+      "url": "https://tjbdeals.com/?feed=rss2",
+      "enrich": true
+    },
+    {
+      "name": "Meh",
+      "enabled": true,
+      "type": "rss",
+      "url": "https://meh.com/deals.rss"
+    },
+    {
+      "name": "SimplexDeals",
+      "enabled": true,
+      "type": "shopify",
+      "url": "https://simplexdeals.com/collections/all-products"
+    }
+  ],
+  "items": [
+    {
+      "query": "example item",
+      "max_price": 50,
+      "min_discount_vs_low": 0.05
+    }
+  ],
+  "history": {
+    "enabled": true,
+    "delay_seconds": 2
+  }
+}

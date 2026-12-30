@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Deal sweep</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:0;background:#f6f7f9;color:#1b1f24}
+header{padding:16px 20px;background:#fff;border-bottom:1px solid #dde1e6}
+h1{margin:0;font-size:20px}#meta{color:#5b6570;font-size:13px;margin-top:4px}
+.bar{display:flex;gap:8px;padding:12px 20px;flex-wrap:wrap}
+input,select{padding:8px 10px;border:1px solid #c7ccd2;border-radius:6px;font-size:14px}
+table{border-collapse:collapse;width:calc(100% - 40px);margin:0 20px 24px;background:#fff;border:1px solid #dde1e6}
+th,td{padding:8px 10px;text-align:left;border-bottom:1px solid #eceff2;font-size:14px;vertical-align:top}
+th{background:#eef1f4;position:sticky;top:0}
+.GREAT{background:#e3f6e8}.pill{padding:2px 8px;border-radius:10px;font-size:12px;background:#e6e9ed}
+.GREAT .pill{background:#2e9b4f;color:#fff}a{color:#0b5fd6}
+</style></head><body>
+<header><h1>Deal sweep</h1><div id="meta">Loading…</div></header>
+<div class="bar"><input id="q" placeholder="Filter by item or title"><select id="site"><option value="">All sites</option></select>
+<label><input type="checkbox" id="great"> Only GREAT deals</label></div>
+<table><thead><tr><th>Verdict</th><th>Price</th><th>Camel low</th><th>Item</th><th>Deal</th><th>Site</th></tr></thead><tbody id="rows"></tbody></table>
+<script>
+let data=[];
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function draw(){
+  const q=document.getElementById("q").value.toLowerCase(),site=document.getElementById("site").value,g=document.getElementById("great").checked;
+  document.getElementById("rows").innerHTML=data.filter(r=>(!site||r.site===site)&&(!g||r.verdict.startsWith("GREAT"))&&(r.title+r.query).toLowerCase().includes(q))
+   .map(r=>{const url=/^https?:/.test(r.link)?r.link:"#";return `<tr class="${r.verdict.startsWith("GREAT")?"GREAT":""}"><td><span class="pill">${esc(r.verdict)}</span></td>
+   <td>${r.price===""?"–":"$"+esc(r.price)}</td><td>${r.camel_low===""?"–":"$"+esc(r.camel_low)}</td><td>${esc(r.query)}</td>
+   <td><a href="${esc(url)}" target="_blank" rel="noopener">${esc(r.title)}</a></td><td>${esc(r.site)}</td></tr>`}).join("")||'<tr><td colspan="6">No matches.</td></tr>';
+}
+fetch("results.json?"+Date.now()).then(r=>r.json()).then(j=>{
+  data=j.rows.sort((a,b)=>(b.verdict.startsWith("GREAT")-a.verdict.startsWith("GREAT"))||((a.price||1e9)-(b.price||1e9)));
+  document.getElementById("meta").textContent=`${data.length} match(es) · last sweep ${j.updated}`;
+  const sel=document.getElementById("site");[...new Set(data.map(r=>r.site))].forEach(s=>sel.add(new Option(s,s)));
+  draw();
+}).catch(()=>document.getElementById("meta").textContent="No results yet. Run the workflow once.");
+["q","site","great"].forEach(i=>document.getElementById(i).addEventListener("input",draw));
+</script></body></html>
